@@ -1,26 +1,9 @@
 # ERPNext v15 con Módulo HRMS usando Docker Compose (Microservicios)
 
-## 📜 Descripción
 
 Este repositorio contiene la configuración necesaria para desplegar **ERPNext versión 15** junto con el módulo **HRMS** (Human Resource Management System) utilizando **Docker Compose**. La configuración está dividida en múltiples archivos `compose.*.yml` para una mejor organización y control, simulando una aproximación de microservicios.
 
-## ✨ Características
-
-* **ERPNext v15:** Versión estable y probada de ERPNext.
-* **Módulo HRMS Incluido:** Integra la gestión de recursos humanos directamente.
-* **Dockerizado:** Fácil de desplegar y gestionar usando Docker y Docker Compose.
-* **Configuración Separada:** Archivos `compose` divididos por funcionalidad (Base de Datos, Aplicación, Workers, Configuración).
-* **Volúmenes Locales:** Utiliza "bind mounts" para `./sites`, `./logs` y `./db-data`, facilitando el acceso a los datos y las copias de seguridad.
-* **Scripts de Gestión:** Incluye scripts `start.sh` y `stop.sh` para simplificar el inicio, la parada y la limpieza del entorno.
-
-## ⚙️ Prerrequisitos
-
-* **Docker:** Asegúrate de tener Docker instalado. ([Instrucciones de instalación](https://docs.docker.com/engine/install/))
-* **Docker Compose:** Necesitas Docker Compose (generalmente viene con Docker Desktop o se instala como plugin). ([Instrucciones de instalación](https://docs.docker.com/compose/install/))
-* **Permisos `sudo`:** Necesitarás `sudo` para asignar permisos a las carpetas locales.
-* **Git:** Para clonar el repositorio.
-
-## 🚀 Instalación y Ejecución
+## Instalación y Ejecución
 
 1.  **Clonar el Repositorio:**
     ```bash
@@ -29,29 +12,50 @@ Este repositorio contiene la configuración necesaria para desplegar **ERPNext v
     ```
 
 2.  **Revisar Configuración (Opcional):**
-    * El archivo `.env` define el nombre de la imagen Docker (`IMAGE_NAME`). Puedes cambiarlo si lo deseas.
+    * Puedes crear un archivo `.env` para definir `IMAGE_NAME=erpnext-con-hrms:latest` o exportar la variable (`export IMAGE_NAME=...`) antes de ejecutar compose. Si no, deberás reemplazar `${IMAGE_NAME}` manualmente en los archivos `.yml`.
     * Dentro de `compose.setup.yml`, en el servicio `create-site`, ajusta la URL en la línea `bench --site frontend set-config host_name http://localhost:8080;` si vas a acceder a ERPNext desde una IP o dominio diferente.
 
-3.  **Dar Permisos de Ejecución a los Scripts:**
+3.  **Preparar Carpetas y Permisos:**
+    Antes de iniciar los contenedores, debes crear las carpetas locales y asignarles los permisos correctos. **Ejecuta estos comandos en la carpeta raíz del proyecto**:
     ```bash
-    chmod +x start.sh stop.sh
+    # Crear las carpetas
+    mkdir -p ./sites ./logs ./db-data
+
+    # Asignar permisos para Frappe/ERPNext (UID 1000)
+    sudo chown -R 1000:1000 ./sites ./logs
+
+    # Asignar permisos para MariaDB (UID 999)
+    sudo chown -R 999:999 ./db-data
     ```
 
 4.  **Iniciar el Entorno:**
-    Este script se encargará de crear la red, las carpetas locales, asignar permisos, construir la imagen y levantar todos los servicios en el orden correcto.
+    Usa Docker Compose para construir la imagen (la primera vez) y levantar todos los servicios definidos en el archivo `docker-compose.yml` principal (que incluye los demás).
     ```bash
-    ./start.sh
+    docker compose up --build -d
     ```
-    La primera vez, la construcción de la imagen (`docker compose build`) puede tardar varios minutos. Las siguientes veces será mucho más rápido.
+    * `--build`: Necesario la primera vez o si modificas el `Dockerfile`.
+    * `-d`: Para ejecutar en segundo plano (detached).
+
+    La primera vez, la construcción de la imagen y la creación del sitio pueden tardar varios minutos.
 
 5.  **Acceder a ERPNext:**
-    Una vez que el script termine, podrás acceder a ERPNext en tu navegador web en la dirección: `http://localhost:8080` (o la IP/dominio que hayas configurado).
+    Una vez que los contenedores estén corriendo, podrás acceder a ERPNext en tu navegador web en la dirección: `http://localhost:8080` (o la IP/dominio que hayas configurado).
     * **Usuario:** `Administrator`
     * **Contraseña:** `admin` (la definida en `compose.setup.yml`, ¡cámbiala después del primer inicio de sesión!)
 
 ## 🛑 Detener y Limpiar
 
-Para detener todos los contenedores, eliminar los volúmenes de base de datos (`redis-queue-data`), borrar las carpetas locales (`sites`, `logs`, `db-data`) y eliminar la red, ejecuta:
+Para detener todos los contenedores y **eliminar permanentemente todos los datos** (incluyendo base de datos, sitios, logs):
 
-```bash
-./stop.sh
+1.  **Detener Contenedores y Eliminar Volúmenes "Named":**
+    Este comando detiene y elimina los contenedores y redes, y también borra los volúmenes gestionados por Docker (como `redis-queue-data`).
+    ```bash
+    docker compose down -v
+    ```
+
+2.  **Eliminar Carpetas Locales:**
+    Borra manualmente las carpetas de datos locales. **¡Cuidado! Esto borra todos tus datos.**
+    ```bash
+    sudo rm -rf ./sites ./logs ./db-data
+    ```
+
